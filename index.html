@@ -120,17 +120,17 @@
   #deckWrap{
     position:relative;
     width:100%;
-    height:clamp(240px,62vw,340px);
+    height:clamp(220px,54vw,300px);
     display:flex;
-    align-items:flex-end;
+    align-items:center;
     justify-content:center;
   }
   .card-back{
     position:absolute;
-    width:clamp(78px,20vw,120px);
+    width:clamp(72px,18vw,108px);
     aspect-ratio:2 / 3;
     height:auto;
-    bottom:clamp(10px,4vw,20px);
+    top:50%;
     left:50%;
     border-radius:8px;
     background:
@@ -442,35 +442,38 @@
       loadingStatus.classList.add('error');
     });
 
-  function fanAngleStep(){
-    // 좁은 화면에서는 카드 수를 줄이고 각도도 조금 좁혀서 좌우 잘림을 방지
-    return window.innerWidth < 420 ? 5 : 6;
-  }
   function fanCount(){
-    return window.innerWidth < 420 ? 9 : 11;
+    return window.innerWidth < 420 ? 7 : 9;
+  }
+  function fanAngleStep(){
+    return window.innerWidth < 420 ? 6 : 7;
   }
 
-  function applyFanTransform(el, angle){
-    // 실제 렌더링된 카드 높이에 비례해서 세로 오프셋 계산 (화면 크기와 무관하게 비율 유지)
-    const h = el.offsetHeight || 180;
-    const offset = Math.abs(angle) * (h / 180) * 1.1;
-    el.style.transform = `translateX(-50%) rotate(${angle}deg) translateY(${offset}px)`;
+  function applyFanTransform(el, idxOffset, mid){
+    // 실제 타로 스프레드처럼: 카드마다 좌우로 벌어지고, 살짝 회전하고, 가장자리로 갈수록 살짝 아래로 처지게
+    const step = fanAngleStep();
+    const angle = idxOffset * step;
+    const w = el.offsetWidth || 100;
+    const spacing = w * (window.innerWidth < 420 ? 0.5 : 0.56);
+    const x = idxOffset * spacing;
+    const normalized = mid ? idxOffset / mid : 0;
+    const arch = Math.pow(normalized, 2) * (window.innerWidth < 420 ? 14 : 20);
+    el.style.transform = `translate(-50%,-50%) translateX(${x.toFixed(1)}px) translateY(${arch.toFixed(1)}px) rotate(${angle}deg)`;
+    el.style.zIndex = 100 - Math.round(Math.abs(idxOffset)*10);
   }
 
   function buildFan(){
     deckWrap.innerHTML = '';
     const n = fanCount();
-    const step = fanAngleStep();
+    const mid = (n-1)/2;
     for(let i=0;i<n;i++){
       const el = document.createElement('div');
       el.className = 'card-back';
       el.innerHTML = backSVG;
-      el.style.transformOrigin = 'bottom center';
-      el.style.zIndex = i;
       el.addEventListener('click', onDrawClick);
       deckWrap.appendChild(el);
-      const angle = (i - (n-1)/2) * step;
-      requestAnimationFrame(()=> applyFanTransform(el, angle));
+      const idxOffset = i - mid;
+      requestAnimationFrame(()=> applyFanTransform(el, idxOffset, mid));
     }
   }
 
@@ -491,7 +494,7 @@
         const ry = (Math.random()*40-20).toFixed(1);
         const rr = (Math.random()*50-25).toFixed(1);
         c.style.transition = 'transform 0.14s ease';
-        c.style.transform = `translateX(calc(-50% + ${rx}px)) translateY(${ry}px) rotate(${rr}deg)`;
+        c.style.transform = `translate(-50%,-50%) translateX(${rx}px) translateY(${ry}px) rotate(${rr}deg)`;
       });
       ticks++;
       if(ticks>=maxTicks){
@@ -503,11 +506,10 @@
 
   function settleFan(cards){
     const n = cards.length;
-    const step = fanAngleStep();
+    const mid = (n-1)/2;
     cards.forEach((c,i)=>{
-      const angle = (i - (n-1)/2) * step;
       c.style.transition = 'transform 0.5s cubic-bezier(.2,.7,.2,1)';
-      applyFanTransform(c, angle);
+      applyFanTransform(c, i - mid, mid);
     });
     shuffled = true;
     shuffleBtn.disabled = false;
